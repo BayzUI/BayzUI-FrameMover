@@ -1,0 +1,46 @@
+## Interface: 16001
+## Title: BayzUI - Frame Mover
+## Title-enUS: BayzUI - Frame Mover
+## Title-koKR: BayzUI - Frame Mover
+## Title-deDE: BayzUI - Frame Mover
+## Title-frFR: BayzUI - Frame Mover
+## Title-esES: BayzUI - Frame Mover
+## Title-esMX: BayzUI - Frame Mover
+## Title-ruRU: BayzUI - Frame Mover
+## Title-zhCN: BayzUI - Frame Mover
+## Title-zhTW: BayzUI - Frame Mover
+## Notes: Freely drag, save positions, and Ctrl+Wheel resize standard game windows. (/bzmv)
+## Notes-enUS: Freely drag, save positions, and Ctrl+Wheel resize standard game windows. (/bzmv)
+## Notes-koKR: 기본 게임 UI 창을 마우스 드래그로 자유롭게 이동·저장하고 Ctrl+마우스 휠로 크기를 조절합니다. (/bzmv, /창이동)
+## Notes-deDE: Standardfenster frei verschieben, Positionen speichern und mit Strg+Mausrad skalieren. (/bzmv)
+## Notes-frFR: Déplacez librement les fenêtres du jeu, sauvegardez leur position et redimensionnez-les avec Ctrl+Molette. (/bzmv)
+## Notes-esES: Arrastra libremente las ventanas del juego, guarda su posición y cambia su escala con Ctrl+Rueda. (/bzmv)
+## Notes-esMX: Arrastra libremente las ventanas del juego, guarda su posición y cambia su escala con Ctrl+Rueda. (/bzmv)
+## Notes-ruRU: Свободное перемещение стандартных окон игры, сохранение позиций и изменение масштаба через Ctrl+Колесо. (/bzmv)
+## Notes-zhCN: 自由拖拽移动默认界面窗口、保存位置并通过 Ctrl+滚轮缩放窗口大小。(/bzmv)
+## Notes-zhTW: 自由拖曳移動預設介面視窗、儲存位置並透過 Ctrl+滾輪縮放視窗大小。(/bzmv)
+## X-License: GPL-3.0
+## X-Website: https://github.com/BayzUI/BayzUI-FrameMover
+## Author: BayzUI
+## Version: 1.0.0
+## Category: BayzUI
+## X-Donate: https://buymeacoffee.com/qqhrqqhr2
+## IconTexture: Interface\AddOns\BayzUI-FrameMover\Media\Icon
+## AddonCompartmentFunc: BayzUI_FrameMover_OnAddonCompartmentClick
+## X-Curse-Project-ID: 1755569
+## SavedVariables: BayzUI_FrameMoverDB, BayzUI_SharedData, BayzUI_ShareStore_FrameMover
+
+Libs\BayzUIGamePad\GamePad.lua
+Libs\BayzUISkin\Skin.lua
+Libs\BayzUIShare\Share.lua
+Libs\BayzUISettings\Settings.lua
+Core\Locales.lua
+Core\UIKit.lua
+Data\StandardFrames.lua
+Core\Init.lua
+Modules\MoverEngine.lua
+Modules\QuestAutomation.lua
+Modules\QuestAnnounce.lua
+UI\QuestTracker.lua
+UI\LanguageDropdown.lua
+UI\OptionsWindow.lua
