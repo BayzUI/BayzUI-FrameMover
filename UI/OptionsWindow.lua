@@ -50,17 +50,31 @@ function ns:ShowScaleToast(frameName, scalePct)
         toastFrame:SetSize(250, 32)
         toastFrame:SetPoint("TOP", UIParent, "TOP", 0, -140)
         toastFrame:SetFrameStrata("TOOLTIP")
-        SettingsDialog.commitFlatBackdrop(toastFrame, STYLE.bgMain, STYLE.accent)
+        toastFrame:SetClampedToScreen(true)
+        toastFrame:EnableMouse(false)
+        local look = rawget(_G, "BayzUILook")
+        if type(look) == "table" and type(look.Panel) == "function" then
+            toastFrame.panel = look.Panel(toastFrame, "window")
+        else
+            SettingsDialog.commitFlatBackdrop(toastFrame, STYLE.bgMain, STYLE.accent)
+        end
+        if type(look) == "table" and type(look.WindowRim) == "function" then
+            toastFrame.rim = look.WindowRim(toastFrame, STYLE.accent)
+        end
 
-        local statusBar = toastFrame:CreateTexture(nil, "ARTWORK")
-        statusBar:SetHeight(2)
-        statusBar:SetPoint("BOTTOMLEFT", toastFrame, "BOTTOMLEFT", 1, 1)
-        statusBar:SetPoint("BOTTOMRIGHT", toastFrame, "BOTTOMRIGHT", -1, 1)
-        SettingsDialog.assignSolidColor(statusBar, unpack(STYLE.accent))
+        local accentTop = toastFrame:CreateTexture(nil, "ARTWORK")
+        accentTop:SetHeight(2)
+        accentTop:SetPoint("TOPLEFT", toastFrame, "TOPLEFT", 1, -1)
+        accentTop:SetPoint("TOPRIGHT", toastFrame, "TOPRIGHT", -1, -1)
+        SettingsDialog.assignSolidColor(accentTop, unpack(STYLE.accent))
+        toastFrame.accentTop = accentTop
 
         local displayText = toastFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        displayText:SetPoint("CENTER", 0, 1)
+        displayText:SetPoint("CENTER", 0, -1)
         displayText:SetTextColor(unpack(STYLE.text))
+        if type(look) == "table" and type(look.Text) == "function" then
+            pcall(look.Text, displayText, "outline")
+        end
         toastFrame.txt = displayText
 
         toastFrame:SetScript("OnUpdate", function(self, elapsed)
@@ -72,7 +86,6 @@ function ns:ShowScaleToast(frameName, scalePct)
             else
                 self:SetAlpha(1)
             end
-            self:EnableMouse(self.timer > 0.1)
         end)
     end
 
@@ -86,9 +99,49 @@ function ns:ShowScaleToast(frameName, scalePct)
 end
 
 local hoverTooltip
+local gameTooltipHooked = false
 
-function ns:HideHoverTooltip()
-    if hoverTooltip and hoverTooltip:IsShown() then
+local function positionHoverTooltip(tip)
+    if not tip or type(GetCursorPosition) ~= "function" then return end
+    local cxVal, cyVal = GetCursorPosition()
+    if not cxVal or not cyVal then return end
+    if tip._lastCX and tip._lastCY and math.abs(cxVal - tip._lastCX) < 1 and math.abs(cyVal - tip._lastCY) < 1 then
+        return
+    end
+    tip._lastCX, tip._lastCY = cxVal, cyVal
+
+    local effScale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+    if effScale <= 0 then effScale = 1 end
+    cxVal = cxVal / effScale
+    cyVal = cyVal / effScale
+
+    local swVal = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1920
+    local shVal = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 1080
+    local twVal = tip:GetWidth() or 220
+    local thVal = tip:GetHeight() or 110
+
+    local x = cxVal + 18
+    local y = cyVal - 18
+    if x + twVal > swVal - 8 then x = cxVal - twVal - 14 end
+    if y - thVal < 8 then y = cyVal + thVal + 14 end
+
+    tip:ClearAllPoints()
+    tip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+end
+
+function ns:HideHoverTooltip(onlyFrame)
+    if not hoverTooltip then return end
+    if onlyFrame and hoverTooltip.targetFrame and hoverTooltip.targetFrame ~= onlyFrame then
+        local tf = hoverTooltip.targetFrame
+        if (not tf.IsShown or tf:IsShown()) and (not tf.IsVisible or tf:IsVisible()) then
+            return
+        end
+    end
+    hoverTooltip.targetFrame = nil
+    hoverTooltip._poll = 0
+    hoverTooltip._lastCX = nil
+    hoverTooltip._lastCY = nil
+    if hoverTooltip:IsShown() then
         hoverTooltip:Hide()
     end
 end
@@ -96,6 +149,11 @@ end
 function ns:UpdateHoverTooltip()
     local savedDB = self:InitializeDatabase()
     if savedDB.showTooltip == false then
+        self:HideHoverTooltip()
+        return
+    end
+    if (InCombatLockdown and InCombatLockdown())
+        or (IsMouseButtonDown and (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton"))) then
         self:HideHoverTooltip()
         return
     end
@@ -120,6 +178,9 @@ function ns:UpdateHoverTooltip()
         if fdVal and fdVal.Detachable and not (fdVal.storage and fdVal.storage.detached) then
             lineList[#lineList + 1] = "• " .. self:L("TT_ALT_DETACH")
         end
+        if savedDB.snapToCenter ~= false or savedDB.snapToGrid == true then
+            lineList[#lineList + 1] = "• " .. self:L("TT_SHIFT_SNAP")
+        end
     end
     if savedDB.enableScale ~= false then
         local isCallOk, wheelLine = pcall(format, self:L("TT_WHEEL_SCALE"), scalePct)
@@ -140,10 +201,19 @@ function ns:UpdateHoverTooltip()
         hoverTooltip = CreateFrame("Frame", "BayzUIFrameMoverHoverTooltip", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
         hoverTooltip:SetFrameStrata("TOOLTIP")
         hoverTooltip:SetFrameLevel(120)
+        hoverTooltip:SetClampedToScreen(true)
         hoverTooltip:EnableMouse(false)
-        SettingsDialog.commitFlatBackdrop(hoverTooltip, STYLE.bgMain, STYLE.border)
+        local look = rawget(_G, "BayzUILook")
+        if type(look) == "table" and type(look.Panel) == "function" then
+            hoverTooltip.panel = look.Panel(hoverTooltip, "window")
+        else
+            SettingsDialog.commitFlatBackdrop(hoverTooltip, STYLE.bgMain, STYLE.border)
+        end
+        if type(look) == "table" and type(look.WindowRim) == "function" then
+            hoverTooltip.rim = look.WindowRim(hoverTooltip, STYLE.accent)
+        end
 
-        local accentTop = hoverTooltip:CreateTexture(nil, "OVERLAY")
+        local accentTop = hoverTooltip:CreateTexture(nil, "ARTWORK")
         accentTop:SetHeight(2)
         accentTop:SetPoint("TOPLEFT", hoverTooltip, "TOPLEFT", 1, -1)
         accentTop:SetPoint("TOPRIGHT", hoverTooltip, "TOPRIGHT", -1, -1)
@@ -153,6 +223,9 @@ function ns:UpdateHoverTooltip()
         titleStr:SetPoint("TOPLEFT", hoverTooltip, "TOPLEFT", 10, -9)
         titleStr:SetJustifyH("LEFT")
         titleStr:SetTextColor(unpack(STYLE.accent))
+        if type(look) == "table" and type(look.Text) == "function" then
+            pcall(look.Text, titleStr, "outline")
+        end
         hoverTooltip.title = titleStr
 
         local scaleTxt = hoverTooltip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -174,6 +247,58 @@ function ns:UpdateHoverTooltip()
         body:SetSpacing(3)
         body:SetTextColor(unpack(STYLE.textSub))
         hoverTooltip.body = body
+
+        hoverTooltip:SetScript("OnHide", function(self)
+            self.targetFrame = nil
+            self._poll = 0
+            self._lastCX = nil
+            self._lastCY = nil
+        end)
+
+        hoverTooltip:SetScript("OnUpdate", function(self, elapsed)
+            local db = ns:InitializeDatabase()
+            if db.showTooltip == false
+                or (InCombatLockdown and InCombatLockdown())
+                or (GameTooltip and GameTooltip.IsShown and GameTooltip:IsShown())
+                or (IsMouseButtonDown and (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton"))) then
+                ns:HideHoverTooltip()
+                return
+            end
+            local tf = self.targetFrame
+            if not tf
+                or (tf.IsShown and not tf:IsShown())
+                or (tf.IsVisible and not tf:IsVisible())
+                or (tf.IsMouseOver and not tf:IsMouseOver()) then
+                ns:HideHoverTooltip()
+                return
+            end
+            self._poll = (self._poll or 0) + (elapsed or 0)
+            if self._poll < 0.05 then return end
+            self._poll = 0
+            local hovered = ns.GetHoveredMovableFrame and ns:GetHoveredMovableFrame()
+            if not hovered then
+                ns:HideHoverTooltip()
+                return
+            end
+            if hovered ~= tf then
+                ns:UpdateHoverTooltip()
+                return
+            end
+            positionHoverTooltip(self)
+        end)
+
+        if type(look) == "table" and type(look.OnRefont) == "function" then
+            look.OnRefont("BayzUIFrameMoverHoverTooltip", function()
+                if hoverTooltip then hoverTooltip.lastBodyStr = nil end
+            end)
+        end
+    end
+
+    if not gameTooltipHooked and GameTooltip and GameTooltip.HookScript then
+        gameTooltipHooked = true
+        pcall(GameTooltip.HookScript, GameTooltip, "OnShow", function()
+            ns:HideHoverTooltip()
+        end)
     end
 
     local addonTitle = self:L("ADDON_TITLE") or "BayzUI - Frame Mover"
@@ -194,27 +319,11 @@ function ns:UpdateHoverTooltip()
         hoverTooltip:SetSize(boxWidth, headerBar)
     end
 
-    if type(GetCursorPosition) == "function" then
-        local cxVal, cyVal = GetCursorPosition()
-        local effScale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
-        if effScale <= 0 then effScale = 1 end
-        cxVal = cxVal / effScale
-        cyVal = cyVal / effScale
-
-        local swVal = (UIParent and UIParent.GetWidth and UIParent:GetWidth()) or 1920
-        local shVal = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 1080
-        local twVal = hoverTooltip:GetWidth() or 220
-        local thVal = hoverTooltip:GetHeight() or 110
-
-        local x = cxVal + 18
-        local y = cyVal - 18
-        if x + twVal > swVal - 8 then x = cxVal - twVal - 14 end
-        if y - thVal < 8 then y = cyVal + thVal + 14 end
-
-        hoverTooltip:ClearAllPoints()
-        hoverTooltip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-    end
-
+    hoverTooltip.targetFrame = targetFrame
+    hoverTooltip._poll = 0
+    hoverTooltip._lastCX = nil
+    hoverTooltip._lastCY = nil
+    positionHoverTooltip(hoverTooltip)
     hoverTooltip:Show()
 end
 
@@ -222,7 +331,7 @@ local settingsWin, canvasHandle
 
 local function tr(ko, en)
     local lang = ns:InitializeDatabase().lang or "Auto"
-    if lang == "Auto" then
+    if lang == "" or lang == "Auto" or lang == "auto" then
         return (GetLocale and GetLocale() == "koKR") and ko or en
     end
     return (lang == "koKR" or lang == "ko") and ko or en
@@ -253,10 +362,6 @@ local function ensureWindow()
         return out
     end
 
-    local function questManaged()
-        return ns.IsQuestAddonActive and ns.IsQuestAddonActive() and true or false
-    end
-
     local function toggleRow(dbKey, labelKey, defaultOn, after, enabledFn)
         return {
             kind = "toggle",
@@ -276,10 +381,23 @@ local function ensureWindow()
         }
     end
 
+    local minGrid = ns.MIN_GRID_SIZE or 8
+    local maxGrid = ns.MAX_GRID_SIZE or 64
+    local defGrid = ns.DEFAULT_GRID_SIZE or 16
+
+    local function guidesStateLabel()
+        local on = ns:InitializeDatabase().showSnapGuides == true
+        return ns:L(on and "STATE_ON" or "STATE_OFF")
+    end
+
     settingsWin = lib.New({
         name = "BayzUIFrameMoverSettings",
         title = function() return ns:L("ADDON_TITLE") end,
-        subtitle = function() return ns:L("ADDON_SUBTITLE") end,
+        subtitle = function()
+            local hookedCount, posCount, scaleCount, openCount = ns:ComputeManagedFrameStatistics()
+            local grid = math.max(minGrid, math.min(maxGrid, math.floor(tonumber(ns:InitializeDatabase().gridSize) or defGrid)))
+            return format(ns:L("KPI_SUBTITLE"), hookedCount, openCount, posCount, scaleCount, guidesStateLabel(), grid)
+        end,
         icon = ICON_PATH,
         accent = STYLE.accent,
         text = tr,
@@ -299,7 +417,11 @@ local function ensureWindow()
                             { kind = "choice", key = "lang", list = true,
                                 text = function() return ns:L("OPT_LANGUAGE") end,
                                 options = langOptions,
-                                get = function() return ns:InitializeDatabase().lang or "Auto" end,
+                                get = function()
+                                    local lang = ns:InitializeDatabase().lang
+                                    if not lang or lang == "" or lang == "auto" then return "Auto" end
+                                    return lang
+                                end,
                                 set = function(code)
                                     ns:InitializeDatabase().lang = code
                                     ns:RefreshSettingsUI()
@@ -310,8 +432,21 @@ local function ensureWindow()
                             toggleRow("enableScale", "OPT_ENABLE_SCALE", true),
                             toggleRow("clampToScreen", "OPT_CLAMP_SCREEN", true, function()
                                 ns:UpdateAllClampStates()
-                                if ns.UpdateQuestTracker then ns:UpdateQuestTracker() end
                             end),
+                            toggleRow("snapToCenter", "OPT_SNAP_CENTER", true),
+                            toggleRow("showSnapGuides", "OPT_SHOW_SNAP_GUIDES", false, function(on)
+                                if not on and ns.HideSnapGuides then ns.HideSnapGuides() end
+                            end),
+                            toggleRow("snapToGrid", "OPT_SNAP_GRID", false),
+                            { kind = "number", key = "gridSize",
+                                text = function() return ns:L("OPT_GRID_SIZE") end,
+                                min = minGrid, max = maxGrid, step = 4, bigStep = 8,
+                                enabled = function() return ns:InitializeDatabase().snapToGrid == true end,
+                                get = function() return tonumber(ns:InitializeDatabase().gridSize) or defGrid end,
+                                format = function(v) return tostring(v) .. "px" end,
+                                set = function(v)
+                                    ns:InitializeDatabase().gridSize = math.max(minGrid, math.min(maxGrid, math.floor(tonumber(v) or defGrid)))
+                                end },
                             toggleRow("quickReset", "OPT_QUICK_RESET", true),
                             toggleRow("showTooltip", "OPT_SHOW_TOOLTIP", true, function(on)
                                 if not on then ns:HideHoverTooltip() end
@@ -319,79 +454,143 @@ local function ensureWindow()
                         },
                     },
                     {
-                        column = 2,
-                        text = function() return ns:L("SECTION_STATUS") .. " · " .. ns:L("SECTION_CONTROLS") end,
+                        column = 1,
+                        text = function() return ns:L("SECTION_KEYS") end,
                         rows = {
-                            { kind = "note", key = "statusText", lines = 1, text = function()
-                                local hookedCount, posCount, scaleCount = ns:ComputeManagedFrameStatistics()
-                                return format(ns:L("STATUS_FORMAT"), hookedCount, posCount, scaleCount)
+                            { kind = "note", key = "keybind1", lines = 1, text = function() return ns:L("KEYBIND_LINE_1") end },
+                            { kind = "note", key = "keybind2", lines = 1, text = function() return ns:L("KEYBIND_LINE_2") end },
+                        },
+                    },
+                    {
+                        column = 2,
+                        text = function() return ns:L("SECTION_STATUS") end,
+                        rows = {
+                            { kind = "note", key = "kpiFrames", lines = 1, text = function()
+                                local hookedCount, _, _, openCount = ns:ComputeManagedFrameStatistics()
+                                return format(ns:L("KPI_FRAMES"), hookedCount, openCount)
                             end },
-                            { kind = "note", key = "guideText", lines = 2, text = function()
-                                return ns:L("GUIDE_TEXT")
+                            { kind = "note", key = "kpiSaved", lines = 1, text = function()
+                                local _, posCount, scaleCount = ns:ComputeManagedFrameStatistics()
+                                return format(ns:L("KPI_SAVED"), posCount, scaleCount)
                             end },
-                            { kind = "action", key = "rescan", text = function() return ns:L("BTN_RESCAN") end,
-                                run = function() ns:RescanFramesWithFeedback() end },
-                            { kind = "action", key = "resetOpen", text = function() return ns:L("BTN_RESET_OPEN") end,
-                                run = function() ns:ResetOpenFrames() end },
-                            { kind = "action", key = "resetScale", text = function() return ns:L("BTN_RESET_SCALE") end,
-                                run = function() ns:ResetAllScales() end },
+                            { kind = "note", key = "kpiSnap", lines = 1, text = function()
+                                local grid = math.max(minGrid, math.min(maxGrid, math.floor(tonumber(ns:InitializeDatabase().gridSize) or defGrid)))
+                                return format(ns:L("KPI_SNAP"), guidesStateLabel(), grid)
+                            end },
+                            { kind = "choice", key = "modifiedList", list = true,
+                                text = function()
+                                    local items = ns:GetModifiedFramesList()
+                                    return format(ns:L("OPT_MODIFIED_LIST"), #items)
+                                end,
+                                tip = function() return ns:L("TIP_MODIFIED_LIST") end,
+                                enabled = function() return #ns:GetModifiedFramesList() > 0 end,
+                                options = function()
+                                    local items = ns:GetModifiedFramesList()
+                                    if #items == 0 then
+                                        return { { value = "", text = ns:L("MODIFIED_NONE") } }
+                                    end
+                                    local out = { { value = "", text = ns:L("MODIFIED_SELECT") } }
+                                    for _, rec in ipairs(items) do
+                                        local tags = {}
+                                        if rec.moved then tags[#tags + 1] = ns:L("MODIFIED_TAG_POS") end
+                                        if rec.scale then tags[#tags + 1] = tostring(rec.scale) .. "%" end
+                                        out[#out + 1] = {
+                                            value = rec.name,
+                                            text = rec.name .. " (" .. table.concat(tags, ", ") .. ")",
+                                        }
+                                    end
+                                    return out
+                                end,
+                                get = function() return "" end,
+                                set = function(name)
+                                    if type(name) == "string" and name ~= "" then
+                                        local deferred = ns:ResetFrame(name)
+                                        if settingsWin then
+                                            local key = deferred and "MSG_SINGLE_RESET_DEFERRED" or "MSG_SINGLE_RESET"
+                                            settingsWin:Notice(format(ns:L(key), name))
+                                        end
+                                    end
+                                end },
+                        },
+                    },
+                    {
+                        column = 2,
+                        text = function() return ns:L("SECTION_CONTROLS") end,
+                        rows = {
+                            { kind = "action", key = "centerOpen", tone = "green",
+                                text = function() return ns:L("BTN_CENTER_OPEN") end,
+                                tip = function() return ns:L("TIP_CENTER_OPEN") end,
+                                run = function(w)
+                                    local moved, skipped = ns:CenterOpenFrames()
+                                    if w then
+                                        if moved > 0 and skipped > 0 then
+                                            w:Notice(format(ns:L("MSG_CENTER_OPEN_SKIPPED"), moved, skipped))
+                                        elseif moved > 0 then
+                                            w:Notice(format(ns:L("MSG_CENTER_OPEN"), moved))
+                                        elseif skipped > 0 then
+                                            w:Notice(format(ns:L("MSG_CENTER_SKIPPED_ONLY"), skipped))
+                                        else
+                                            w:Notice(ns:L("MSG_CENTER_NONE"))
+                                        end
+                                    end
+                                end },
+                            { kind = "action", key = "toggleGuides",
+                                text = function() return format(ns:L("BTN_TOGGLE_GUIDES"), guidesStateLabel()) end,
+                                tip = function() return ns:L("TIP_TOGGLE_GUIDES") end,
+                                run = function(w)
+                                    local db = ns:InitializeDatabase()
+                                    local nextOn = not (db.showSnapGuides == true)
+                                    db.showSnapGuides = nextOn
+                                    if not nextOn and ns.HideSnapGuides then ns.HideSnapGuides() end
+                                    if w then w:Notice(ns:L(nextOn and "MSG_GUIDES_ON" or "MSG_GUIDES_OFF")) end
+                                end },
+                            { kind = "action", key = "rescan",
+                                text = function() return ns:L("BTN_RESCAN") end,
+                                tip = function() return ns:L("TIP_RESCAN") end,
+                                run = function(w)
+                                    ns:RescanFramesWithFeedback()
+                                    if w then
+                                        local hookedCount = ns:ComputeManagedFrameStatistics()
+                                        w:Notice(format(ns:L("MSG_RESCAN_DONE"), tonumber(hookedCount) or 0))
+                                    end
+                                end },
+                            { kind = "action", key = "resetOpen",
+                                text = function() return ns:L("BTN_RESET_OPEN") end,
+                                tip = function() return ns:L("TIP_RESET_OPEN") end,
+                                run = function(w)
+                                    local _, deferred = ns:ResetOpenFrames()
+                                    if w then
+                                        w:Notice(deferred > 0 and format(ns:L("MSG_OPEN_RESET_DEFERRED"), deferred) or ns:L("MSG_OPEN_RESET"))
+                                    end
+                                end },
+                            { kind = "action", key = "resetScale",
+                                text = function() return ns:L("BTN_RESET_SCALE") end,
+                                tip = function() return ns:L("TIP_RESET_SCALE") end,
+                                run = function(w)
+                                    local deferred = ns:ResetAllScales()
+                                    if w then
+                                        w:Notice(deferred > 0 and format(ns:L("MSG_SCALE_RESET_DEFERRED"), deferred) or ns:L("MSG_SCALE_RESET"))
+                                    end
+                                end },
                             { kind = "action", key = "resetPos", tone = "steel",
                                 text = function() return ns:L("BTN_RESET_POS") end,
+                                tip = function() return ns:L("TIP_RESET_POS") end,
                                 run = function(w)
                                     ns:InitializeDatabase().settingsPoint = nil
-                                    ns:ResetAllPositions()
-                                    if w then w:ResetPlace() end
+                                    local deferred = ns:ResetAllPositions()
+                                    if w then
+                                        w:ResetPlace()
+                                        w:Notice(deferred > 0 and format(ns:L("MSG_POS_RESET_DEFERRED"), deferred) or ns:L("MSG_POS_RESET"))
+                                    end
                                 end },
                             { kind = "action", key = "resetDefaults", tone = "red",
                                 text = function() return ns:L("BTN_RESET_DEFAULTS") end,
-                                run = function() ns:ResetToDefaults() end },
+                                tip = function() return ns:L("TIP_RESET_DEFAULTS") end,
+                                run = function(w)
+                                    ns:ResetToDefaults()
+                                    if w then w:Notice(ns:L("MSG_DEFAULTS_RESET")) end
+                                end },
                             { kind = "donate", key = "donate", run = function() SettingsDialog.openDonateDialog() end },
-                        },
-                    },
-                },
-            },
-            {
-                key = "quest",
-                text = { "퀘스트 보조", "Quest Helpers" },
-                sections = {
-                    {
-                        column = 1,
-                        text = function()
-                            local base = ns:L("SECTION_TRACKER")
-                            return questManaged() and (base .. " (" .. ns:L("QUEST_MANAGED") .. ")") or base
-                        end,
-                        rows = {
-                            toggleRow("enableTracker", "OPT_ENABLE_TRACKER", true, function()
-                                if ns.UpdateQuestTracker then ns:UpdateQuestTracker() end
-                            end, function() return not questManaged() end),
-                            toggleRow("hideDefaultTracker", "OPT_HIDE_DEFAULT_TRACKER", true, function()
-                                if ns.ApplyDefaultTrackerVisibility then ns:ApplyDefaultTrackerVisibility() end
-                            end, function() return not questManaged() and ns:InitializeDatabase().enableTracker ~= false end),
-                            toggleRow("trackerTrackAll", "OPT_TRACKER_ALL_QUESTS", true, function(on, db)
-                                if on then db.trackerHiddenQuests = {} end
-                                if ns.UpdateQuestTracker then ns:UpdateQuestTracker() end
-                            end, function() return not questManaged() and ns:InitializeDatabase().enableTracker ~= false end),
-                            toggleRow("trackerShowZone", "OPT_TRACKER_SHOW_ZONE", true, function()
-                                if ns.UpdateQuestTracker then ns:UpdateQuestTracker() end
-                            end, function() return not questManaged() and ns:InitializeDatabase().enableTracker ~= false end),
-                            toggleRow("trackerShowBg", "OPT_TRACKER_SHOW_BG", true, function()
-                                if ns.UpdateQuestTracker then ns:UpdateQuestTracker() end
-                            end, function() return not questManaged() and ns:InitializeDatabase().enableTracker ~= false end),
-                        },
-                    },
-                    {
-                        column = 2,
-                        text = function()
-                            local base = ns:L("SECTION_QUEST_AUTO")
-                            return questManaged() and (base .. " (" .. ns:L("QUEST_MANAGED") .. ")") or base
-                        end,
-                        rows = {
-                            toggleRow("questAutoAccept", "OPT_QUEST_ACCEPT", false, nil, function() return not questManaged() end),
-                            toggleRow("questAutoComplete", "OPT_QUEST_COMPLETE", false, nil, function() return not questManaged() end),
-                            toggleRow("questSkipRisky", "OPT_QUEST_SKIP", true, nil, function() return not questManaged() end),
-                            toggleRow("questMarkBest", "OPT_QUEST_BEST", true, nil, function() return not questManaged() end),
-                            toggleRow("questSkipItems", "OPT_QUEST_SKIP_ITEMS", false, nil, function() return not questManaged() end),
-                            toggleRow("questPartyAnnounce", "OPT_QUEST_ANNOUNCE", false, nil, function() return not questManaged() end),
                         },
                     },
                 },
@@ -409,11 +608,6 @@ end
 function ns:RefreshSettingsUI()
     if hoverTooltip then hoverTooltip.lastBodyStr = nil end
     if settingsWin then settingsWin:Refresh() end
-    if self.ScheduleTrackerUpdate then
-        self:ScheduleTrackerUpdate()
-    elseif self.UpdateQuestTracker then
-        self:UpdateQuestTracker()
-    end
     if canvasHandle and canvasHandle.Refresh then
         canvasHandle.Refresh()
     end
@@ -480,6 +674,8 @@ SlashCmdList["BAYZUIFRAMEMOVER"] = function(msg)
         ns:ResetAllScales()
     elseif cmd == "scan" or cmd == "스캔" then
         ns:RescanFramesWithFeedback()
+    elseif cmd == "center" or cmd == "중앙" then
+        ns:CenterOpenFrames()
     elseif cmd == "donate" or cmd == "후원" then
         SettingsDialog.openDonateDialog()
     elseif cmd == "help" or cmd == "?" or cmd == "도움말" then

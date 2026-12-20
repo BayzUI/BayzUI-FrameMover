@@ -81,11 +81,7 @@ function ns:InitializeDatabase()
     end
     if type(savedDB.positions) ~= "table" then savedDB.positions = {} end
     if type(savedDB.scales) ~= "table" then savedDB.scales = {} end
-
-    if not savedDB.questAnnounceDefaultOn then
-        savedDB.questAnnounceDefaultOn = true
-        savedDB.questPartyAnnounce = true
-    end
+    if savedDB.lang == "auto" or savedDB.lang == "" then savedDB.lang = "Auto" end
 
     for entryKey, entryValue in pairs(savedDB.positions) do
         if type(entryValue) ~= "table" then
@@ -106,38 +102,6 @@ function ns:InitializeDatabase()
 
     self.db = savedDB
     return savedDB
-end
-
-local QUEST_ADDON = "BayzUI-Quest"
-local questAddonActive
-
-function ns.IsQuestAddonActive()
-    if questAddonActive ~= nil then return questAddonActive end
-    local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
-    if type(isLoaded) == "function" then
-        local ok, loaded = pcall(isLoaded, QUEST_ADDON)
-        if ok and loaded then
-            questAddonActive = true
-            return true
-        end
-    end
-    if IsLoggedIn and IsLoggedIn() then
-        questAddonActive = false
-        return false
-    end
-
-    local getState = C_AddOns and C_AddOns.GetAddOnEnableState
-    local isLoadable = C_AddOns and C_AddOns.IsAddOnLoadable
-    if type(getState) == "function" then
-        local okName, character = pcall(UnitName, "player")
-        local okState, state = pcall(getState, QUEST_ADDON, okName and character or nil)
-        if okState and type(state) == "number" and state > 0 then
-            if type(isLoadable) ~= "function" then return true end
-            local okLoad, loadable = pcall(isLoadable, QUEST_ADDON)
-            return (not okLoad) or (loadable and true or false)
-        end
-    end
-    return false
 end
 
 function ns:PrintMsg(msg)
