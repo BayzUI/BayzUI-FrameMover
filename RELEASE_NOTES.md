@@ -1,11 +1,11 @@
-# v1.0.0
+# v1.0.1
 
 ### 한국어
-- **BayzUI - Frame Mover** 정식 첫 출시 (WoW Forever 1.60.1 대응).
-- 기본 게임 UI 창을 드래그로 이동하고 Ctrl+휠로 크기를 조절해 영구 저장.
-- 전투 중 보호 프레임 오염(taint) 없이 안전하게 위치 복원.
+- 화면 이동·스냅 시 화면 중앙에 불필요한 안내선이 남지 않도록 정리하고 전투 중 비밀 좌표값 오류를 방지했습니다.
+- 보호된 프레임 드래그 중 전투 진입 시 이동 상태가 고정되어 툴팁·위치 복원이 막히던 버그를 수정했습니다.
+- 공용 설정창·디자인·게임패드 라이브러리를 최신 버전으로 갱신했습니다.
 
 ### English
-- Initial release of **BayzUI - Frame Mover** for WoW Forever 1.60.1.
-- Freely drag any standard WoW window, resize with Ctrl+MouseWheel, and persist positions across sessions.
-- Combat-safe positioning that never taints protected action bars or frames.
+- Fixed stray center guide lines during frame dragging and guarded secret layout coordinates during combat.
+- Fixed protected frame drag interruption on combat entry leaving hover tooltips and saved position restore blocked.
+- Updated unified settings, styling, and gamepad libraries.
