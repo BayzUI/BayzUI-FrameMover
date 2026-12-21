@@ -2091,7 +2091,13 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         ns:ScanAllFrames()
     elseif event == "GLOBAL_MOUSE_DOWN" then
         if ns.HideHoverTooltip then ns:HideHoverTooltip() end
-        ns:ScanUnhookedStandardFrames()
+        if not hasInCombat() then
+            local now = GetTime and GetTime() or 0
+            if now - (FrameDragController._lastClickScanAt or 0) >= 2.0 then
+                FrameDragController._lastClickScanAt = now
+                ns:ScanUnhookedStandardFrames()
+            end
+        end
     end
 end)
 
