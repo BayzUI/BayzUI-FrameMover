@@ -25,6 +25,9 @@ ns.DEFAULTS = {
     snapToGrid = false,
     showSnapGuides = false,
     gridSize = 16,
+    autoFadeFrames = false,
+    autoFadeAlpha = 35,
+    autoFadeKeepTarget = true,
     positions = {},
     scales = {},
 }

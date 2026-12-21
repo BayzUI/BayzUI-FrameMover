@@ -39,5 +39,6 @@ Core\UIKit.lua
 Data\StandardFrames.lua
 Core\Init.lua
 Modules\MoverEngine.lua
+Modules\AutoFade.lua
 UI\LanguageDropdown.lua
 UI\OptionsWindow.lua

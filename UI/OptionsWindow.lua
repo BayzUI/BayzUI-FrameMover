@@ -451,6 +451,24 @@ local function ensureWindow()
                             toggleRow("showTooltip", "OPT_SHOW_TOOLTIP", true, function(on)
                                 if not on then ns:HideHoverTooltip() end
                             end),
+                            toggleRow("autoFadeFrames", "OPT_AUTO_FADE", false, function(on)
+                                if on and ns.UpdateAutoFade then ns.UpdateAutoFade(false)
+                                elseif not on and ns.RestoreAutoFade then ns.RestoreAutoFade() end
+                            end),
+                            { kind = "number", key = "autoFadeAlpha",
+                                text = function() return ns:L("OPT_AUTO_FADE_ALPHA") end,
+                                tip = function() return ns:L("TIP_AUTO_FADE_ALPHA") end,
+                                min = 0, max = 90, step = 5, bigStep = 15,
+                                enabled = function() return ns:InitializeDatabase().autoFadeFrames == true end,
+                                get = function() return tonumber(ns:InitializeDatabase().autoFadeAlpha) or 35 end,
+                                format = function(v) return tostring(v) .. "%" end,
+                                set = function(v)
+                                    ns:InitializeDatabase().autoFadeAlpha = math.max(0, math.min(90, math.floor(tonumber(v) or 35)))
+                                    if ns.UpdateAutoFade then ns.UpdateAutoFade(false) end
+                                end },
+                            toggleRow("autoFadeKeepTarget", "OPT_AUTO_FADE_TARGET", true, function()
+                                if ns.UpdateAutoFade then ns.UpdateAutoFade(false) end
+                            end),
                         },
                     },
                     {
@@ -588,6 +606,7 @@ local function ensureWindow()
                                 tip = function() return ns:L("TIP_RESET_DEFAULTS") end,
                                 run = function(w)
                                     ns:ResetToDefaults()
+                                    if ns.RestoreAutoFade then ns.RestoreAutoFade() end
                                     if w then w:Notice(ns:L("MSG_DEFAULTS_RESET")) end
                                 end },
                             { kind = "donate", key = "donate", run = function() SettingsDialog.openDonateDialog() end },
