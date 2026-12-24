@@ -552,16 +552,6 @@ local function ensureWindow()
                                         end
                                     end
                                 end },
-                            { kind = "action", key = "toggleGuides",
-                                text = function() return format(ns:L("BTN_TOGGLE_GUIDES"), guidesStateLabel()) end,
-                                tip = function() return ns:L("TIP_TOGGLE_GUIDES") end,
-                                run = function(w)
-                                    local db = ns:InitializeDatabase()
-                                    local nextOn = not (db.showSnapGuides == true)
-                                    db.showSnapGuides = nextOn
-                                    if not nextOn and ns.HideSnapGuides then ns.HideSnapGuides() end
-                                    if w then w:Notice(ns:L(nextOn and "MSG_GUIDES_ON" or "MSG_GUIDES_OFF")) end
-                                end },
                             { kind = "action", key = "rescan",
                                 text = function() return ns:L("BTN_RESCAN") end,
                                 tip = function() return ns:L("TIP_RESCAN") end,

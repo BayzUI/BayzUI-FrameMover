@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: BayzUI - Frame Mover
 ## Title-enUS: BayzUI - Frame Mover
 ## Title-koKR: BayzUI - Frame Mover

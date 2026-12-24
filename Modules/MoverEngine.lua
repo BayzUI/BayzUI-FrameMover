@@ -1395,11 +1395,23 @@ function FrameDragController.constructMoveHandles(frame, frameData)
     end
 end
 
+-- A part of a protected window also gets a drag handle, and the client refuses the handle's mouse settings in combat.
+function FrameDragController.mustWaitForCombatEnd(frame, frameData, frameParent)
+    if not hasInCombat() then return false end
+    if frameData.ForceUseSecureMoveHandle or frame:IsProtected() then return true end
+    if frameData.IgnoreMouse or frameData.NonDraggable or frameData.UseSecureCursorDrag then return false end
+    if frameData.storage and frameData.storage.hooked and not frameData.storage.disabled then return false end
+    local rootData = frameParent and ns.FrameData[frameParent]
+    while rootData and rootData.parentData do rootData = rootData.parentData end
+    local root = rootData and rootData.storage and rootData.storage.frame
+    return root ~= nil and root:IsProtected() == true
+end
+
 function FrameDragController.installDraggableFrameHooks(frame, frameName, frameData, frameParent)
     if not frame then return false end
     if ns.BLACKLIST_FRAMES and ns.BLACKLIST_FRAMES[frameName] then return false end
 
-    if hasInCombat() and (frameData.ForceUseSecureMoveHandle or frame:IsProtected()) then
+    if FrameDragController.mustWaitForCombatEnd(frame, frameData, frameParent) then
         return false
     end
 
@@ -1553,7 +1565,7 @@ function ns:ProcessFrameTree(frameName, frameData, frameParent, retried)
         end
     end
 
-    if hasInCombat() and (frameData.ForceUseSecureMoveHandle or frame:IsProtected()) then
+    if FrameDragController.mustWaitForCombatEnd(frame, frameData, frameParent) then
 
         self.queuedFrameTrees = self.queuedFrameTrees or {}
         if not self.queuedFrameTrees[frameName] then
