@@ -1,11 +1,9 @@
-# v1.0.3
+# v1.0.4
 
 ### 한국어
-- 블리자드 기본 HUD 프레임의 비전투 자동 페이드 기능(기본 꺼짐, 8개 언어)을 추가했습니다.
-- 최근 클릭·사용한 BayzUI 창이 자동으로 최상단에 표시되도록 공용 창 포커스 관리를 추가했습니다.
-- 이동 가능한 설정 창을 게임 화면 밖으로도 자유롭게 옮길 수 있도록 화면 경계 제한을 해제했습니다.
+- 개선: 설정창에서 겹치는 안내선 버튼을 정리했습니다. 안내선은 기존 설정 항목에서 켜고 끌 수 있습니다.
+- 수정: 전투 중에 일부 창의 이동 기능을 준비하다가 차단 오류가 날 수 있던 문제.
 
 ### English
-- Added optional out-of-combat auto-fade for default Blizzard HUD frames (off by default, 8 languages).
-- Added shared BayzUI window focus management so the most recently used window automatically rises to the front.
-- Removed strict screen-edge clamping so movable settings windows can be dragged freely past screen borders.
+- Improved: removed the duplicate snap guide button from the settings window. The existing guide option still turns guides on and off.
+- Fixed: preparing some windows for moving during combat could cause a blocked action error.
