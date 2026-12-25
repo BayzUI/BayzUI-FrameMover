@@ -1125,6 +1125,10 @@ function onSetPoint(frame)
         if hasInCombat() and frame:IsProtected() then
             ns:EnqueuePostCombatCallback(FrameDragController.applySavedFrameAnchors, frame, fdVal.storage.points.dragPoints)
         else
+            local db = _G.BayzUI_FrameMoverDB
+            if type(db) == "table" and db.firstLayout and not fdVal.storage.points.startPoints then
+                fdVal.storage.points.startPoints = FrameDragController.computeAbsoluteScreenAnchor(frame)
+            end
             FrameDragController.applySavedFrameAnchors(frame, fdVal.storage.points.dragPoints)
         end
     end

@@ -62,12 +62,55 @@ function CoreBootstrap.returnFalse()
     return false
 end
 
+-- First install only: accounts that already have saved settings keep theirs (db.firstLayout marks the new ones).
+local FIRST_PLACES = {
+    QuestFrame = { "TOPLEFT", 532, -94 },
+    TradeFrame = { "CENTER", -373, 139.5 },
+    ProfessionsFrame = { "CENTER", 0, 96.5 },
+    LegacySystemFrame = { "LEFT", 60, 100 },
+    SettingsPanel = { "CENTER", -339.5, 66 },
+    WorldMapFrame = { "TOP", -339.5, -75 },
+    PlayerSpellsFrame = { "CENTER", -199.5, 0 },
+    MerchantFrame = { "TOP", -223, -141 },
+    LootFrame = { "CENTER", 97, -40.5 },
+    LFGParentFrame = { "CENTER", -512, 62 },
+    MacroFrame = { "TOP", 180, -134 },
+    ChatConfigFrame = { "CENTER", -70, 97 },
+    AuctionHouseFrame = { "TOPLEFT", 307, -105 },
+    GossipFrame = { "TOP", -294, -75 },
+    BankFrame = { "TOP", 0, -34 },
+    CharacterFrame = { "CENTER", -197.5, 63.5 },
+    ChannelFrame = { "TOPLEFT", 129, -108 },
+    CommunitiesFrame = { "TOPLEFT", 418, -121 },
+    MailFrame = { "CENTER", -143, 123.5 },
+    CollectionsJournal = { "LEFT", 16, 85.5 },
+    GameMenuFrame = { "RIGHT", -492, 0 },
+    SocialUIFrame = { "CENTER", -418, 26 },
+}
+
+local function firstPositions()
+    local out = {}
+    local w = UIParent and tonumber(UIParent:GetWidth()) or 0
+    local h = UIParent and tonumber(UIParent:GetHeight()) or 0
+    if (w > 0 and w < 1600) or (h > 0 and h < 860) then return out end  -- small screens: the game's own places stay
+    for name, place in pairs(FIRST_PLACES) do
+        out[name] = {
+            dragged = true,
+            dragPoints = { {
+                anchorPoint = place[1], relativePoint = place[1],
+                relativeFrame = "BayzUI_FrameMover_FakeUIParent", offX = place[2], offY = place[3],
+            } },
+        }
+    end
+    return out
+end
+
 function ns:InitializeDatabase()
     if self.db and self.db == _G.BayzUI_FrameMoverDB and type(self.db.positions) == "table" and type(self.db.scales) == "table" then
         return self.db
     end
     if type(_G.BayzUI_FrameMoverDB) ~= "table" then
-        _G.BayzUI_FrameMoverDB = {}
+        _G.BayzUI_FrameMoverDB = { firstLayout = 1, positions = firstPositions() }
     end
     local savedDB = _G.BayzUI_FrameMoverDB
     for entryKey, entryValue in pairs(self.DEFAULTS) do
