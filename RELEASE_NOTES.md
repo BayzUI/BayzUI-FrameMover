@@ -1,9 +1,9 @@
-# v1.0.4
+# v1.0.5
 
 ### 한국어
-- 개선: 설정창에서 겹치는 안내선 버튼을 정리했습니다. 안내선은 기존 설정 항목에서 켜고 끌 수 있습니다.
-- 수정: 전투 중에 일부 창의 이동 기능을 준비하다가 차단 오류가 날 수 있던 문제.
+- 변경: 처음 설치하면 퀘스트, 상인, 우편, 캐릭터 창 같은 게임 창이 서로 덜 겹치는 새 기본 위치에서 열립니다. 작은 화면에서는 게임의 원래 위치를 그대로 씁니다.
+- 이미 쓰고 계신 분의 위치와 설정은 바뀌지 않습니다.
 
 ### English
-- Improved: removed the duplicate snap guide button from the settings window. The existing guide option still turns guides on and off.
-- Fixed: preparing some windows for moving during combat could cause a blocked action error.
+- Changed: on a first install, game windows such as quests, merchants, mail and the character window open at new default places that overlap less. Small screens keep the game's own places.
+- If you already use this addon, your places and settings stay as they are.
